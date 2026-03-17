@@ -1,0 +1,41 @@
+services:
+  # The Real-Time Dashboard (Vite + React + React Flow)
+  frontend:
+    build: ./frontend
+    # Crucial: Ensure the workdir matches the Dockerfile
+    working_dir: /app 
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules 
+    ports:
+      - "5173:5173"
+
+  # The Observability API (FastAPI + WebSockets)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://cache:6379/0
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - cache
+
+  # Message Broker for scaling WebSocket updates
+  cache:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  # (Optional) The Agent Sandbox - where your LangGraph code actually runs
+  agent-service:
+    build:
+      context: ./agent
+    environment:
+      - MONITOR_API_URL=http://backend:8000/ingest
+    depends_on:
+      - backend
